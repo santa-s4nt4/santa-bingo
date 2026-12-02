@@ -8,6 +8,8 @@
 | 司会者 | [司会者ページ](https://santa-s4nt4.github.io/santa-bingo/#/host) |
 | QRコードから参加 | 参加URLの末尾が `#/room/ルームコード`。司会画面で生成します。 |
 
+このリポジトリのPagesは、アカウント既存の独自ドメインを引き継ぎます。指定のgithub.io入口から転送された後のURLは [https://poin7s.com/santa-bingo/](https://poin7s.com/santa-bingo/) です。QRコードには実際に開いているHTTPSオリジンを使用します。
+
 ## まずデモで遊ぶ
 
 Node.js 24 LTS と npm を使用します。リポジトリのルートで実行してください。
@@ -31,7 +33,7 @@ npm run dev
 
 1. [Supabase Dashboard](https://supabase.com/dashboard) で **New project** を選び、組織、プロジェクト名、データベース用パスワード、会場に近いリージョンを設定します。日本の会場なら東京が候補です。
 2. **Authentication → Sign In / Providers** で **Email** と **Anonymous Sign-Ins** を有効にします。参加者には匿名認証を使います。司会者には次節で個別に作成するメールアドレスとパスワードを使います。
-3. **Authentication → URL Configuration** の **Site URL** を `https://santa-s4nt4.github.io/santa-bingo/` にします。
+3. **Authentication → URL Configuration** の **Site URL** を実際の公開先 `https://poin7s.com/santa-bingo/` にします。独自ドメインを使わない場合は `https://santa-s4nt4.github.io/santa-bingo/` を指定します。
 4. **Authentication → Rate Limits** の匿名サインイン上限を確認します。既定値は1つのグローバルIPにつき30件/時です。会場Wi-Fiの出口が1つで100人が初参加する場合は、再試行・予備端末も含め、例として120件/IP/時を設定します。リハーサルで上限に達した場合も同じ設定を確認してください。終了後は元の値に戻せます。[Authの公式上限](https://supabase.com/docs/guides/auth/rate-limits)
 5. **Data API** を有効にし、公開スキーマに `public` を含めます。内部の許可リストを格納する `bingo_private` は公開スキーマに追加しません。
 

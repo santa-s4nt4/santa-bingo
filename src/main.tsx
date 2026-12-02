@@ -141,4 +141,15 @@ function App() {
     </>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+// An inherited GitHub Pages custom domain can redirect the project through HTTP.
+if (
+  import.meta.env.PROD &&
+  location.protocol === 'http:' &&
+  !window.isSecureContext
+) {
+  const secure = new URL(location.href)
+  secure.protocol = 'https:'
+  location.replace(secure.href)
+} else {
+  createRoot(document.getElementById('root')!).render(<App />)
+}
