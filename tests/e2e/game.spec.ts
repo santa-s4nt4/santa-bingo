@@ -1,0 +1,154 @@
+import { test, expect } from '@playwright/test'
+import type { Snapshot } from '../../src/game'
+
+test('参加・ヘルプ・リロード・未抽選のマス・設定', async ({ page }) => {
+  await page.goto('?demo=1')
+  await page.getByRole('button', { name: '遊び方' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'わかりました' }).click()
+  await page.getByLabel('ニックネーム').fill('トナカイ')
+  await page.getByRole('button', { name: 'ビンゴカードを受け取る' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'トナカイさんのカード' }),
+  ).toBeVisible()
+  const numbers = await page.locator('.cell').allTextContents()
+  await page.reload()
+  await expect(page.locator('.cell')).toHaveText(numbers)
+  const data: Snapshot = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('santa.demo.v1.room.SANTA75')!),
+  )
+  const uncalled = data.players[0].card.find(
+    (n) => n && !data.draws.some((d) => d.number === n),
+  )
+  await page.getByRole('button', { name: uncalled + '番', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('まだ抽選')
+  expect(await page.locator('.cell.hit').count()).toBe(1)
+  await page.getByRole('button', { name: '設定', exact: true }).click()
+  await page.getByLabel('開けられるマスを強調').check()
+  await page.getByRole('button', { name: '閉じる', exact: true }).click()
+  await expect(page.locator('.cell.available')).toHaveCount(
+    data.players[0].card.filter((n) => data.draws.some((d) => d.number === n))
+      .length,
+  )
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true)
+})
+
+test('司会と2参加者の抽選同期・連打・途中復帰・リセット', async ({
+  page: host,
+  context,
+}) => {
+  await host.goto('?demo=1#/host')
+  await host.getByLabel('新しいルーム名').fill('同期テスト')
+  await host.getByRole('button', { name: 'ルームを作成' }).click()
+  await expect(host.getByRole('heading', { name: '同期テスト' })).toBeVisible()
+  await host.getByRole('button', { name: '参加用QRコード・URL' }).click()
+  const joinUrl = await host.getByLabel('参加用URL').inputValue()
+  await expect(host.locator('.qr svg')).toBeVisible()
+  await host.getByRole('button', { name: '閉じる', exact: true }).click()
+  const participants = await Promise.all(
+    ['A', 'B'].map(async (name) => {
+      const tab = await context.newPage(),
+        url = new URL(joinUrl)
+      url.searchParams.set('player', name)
+      await tab.goto(url.href)
+      await tab.getByLabel('ニックネーム').fill(name)
+      await tab.getByRole('button', { name: 'ビンゴカードを受け取る' }).click()
+      await expect(tab.getByText('サンタの準備を待っています。')).toBeVisible()
+      return tab
+    }),
+  )
+  await host.getByRole('button', { name: 'ゲーム開始', exact: true }).click()
+  await expect(
+    participants[0].getByText('抽選された数字を見つけてタップ！'),
+  ).toBeVisible()
+  const button = host.getByRole('button', { name: '次の数字を抽選' })
+  await button.evaluate((node) => {
+    for (let i = 0; i < 8; i++)
+      node.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
+  await expect(host.getByRole('button', { name: '抽選演出中…' })).toBeDisabled()
+  await expect(participants[0].locator('.showOverlay')).toBeVisible()
+  await participants[1].reload()
+  for (const tab of [host, ...participants])
+    await expect(tab.locator('.latest p b')).toHaveText('1', { timeout: 12000 })
+  const n = await host.locator('.numberball strong').textContent()
+  for (const tab of participants)
+    await expect(tab.locator('.numberball strong')).toHaveText(n!)
+  await context.setOffline(true)
+  await expect(
+    participants[0].getByText('オフライン', { exact: true }),
+  ).toBeVisible()
+  await context.setOffline(false)
+  await expect(
+    participants[0].getByText('接続中', { exact: true }),
+  ).toBeVisible()
+  await host.getByRole('button', { name: '一時停止', exact: true }).click()
+  await expect(
+    participants[0].getByText('サンタはひと休み中です。'),
+  ).toBeVisible()
+  await host.getByRole('button', { name: '再開', exact: true }).click()
+  await host.getByRole('button', { name: 'リセット', exact: true }).click()
+  await host.getByRole('button', { name: '新しいゲームに切り替える' }).click()
+  await expect(
+    participants[0].getByText('サンタの準備を待っています。'),
+  ).toBeVisible()
+  await expect(participants[0].locator('.latest p b')).toHaveText('0')
+  await host.reload()
+  await expect(
+    host.getByRole('button', { name: 'ゲーム開始', exact: true }),
+  ).toBeVisible()
+})
+
+test('手動マーク・リーチ・ビンゴ通知・景品・成立者カード確認', async ({
+  page: player,
+  context,
+}) => {
+  await player.goto('?demo=1')
+  await player.getByLabel('ニックネーム').fill('ギフト')
+  await player.getByRole('button', { name: 'ビンゴカードを受け取る' }).click()
+  await expect(player.locator('.cell')).toHaveCount(25)
+  // Seed only this test context with five completed draws, then exercise the UI.
+  const row: number[] = await player.evaluate(() => {
+    const key = 'santa.demo.v1.room.SANTA75',
+      s: Snapshot = JSON.parse(localStorage.getItem(key)!)
+    const row = s.players[0].card.slice(0, 5)
+    s.draws = row.map((n, i) => ({
+      room_code: s.room.code,
+      round: 1,
+      idx: i + 1,
+      number: n,
+      start_at: 0,
+      duration: 3800,
+      seed: i,
+    }))
+    localStorage.setItem(key, JSON.stringify(s))
+    return row
+  })
+  await player.reload()
+  const host = await context.newPage()
+  await host.goto('?demo=1#/host/SANTA75')
+  await expect(
+    host.getByRole('heading', { name: '抽選コントロール' }),
+  ).toBeVisible()
+  for (const n of row.slice(0, 4))
+    await player.getByRole('button', { name: n + '番', exact: true }).click()
+  await expect(player.locator('.cell.near').first()).toBeVisible()
+  await player.getByRole('button', { name: row[4] + '番', exact: true }).click()
+  await expect(
+    player.getByRole('heading', { name: 'BINGO!', exact: true }),
+  ).toBeVisible()
+  await expect(host.locator('.winnerRow')).toContainText('ギフト')
+  await host.getByLabel('景品済み').click()
+  await expect(host.getByLabel('景品済み')).toBeChecked()
+  await host.reload()
+  await expect(host.getByLabel('景品済み')).toBeChecked()
+  await host.locator('.winnerRow button').click()
+  await expect(host.getByRole('dialog').locator('.cell.hit')).toHaveCount(6)
+  await player.getByRole('button', { name: 'カードに戻る' }).click()
+  await player.reload()
+  await expect(player.locator('.cell.hit')).toHaveCount(6)
+})

@@ -1,0 +1,72 @@
+name: SANTA BINGO Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: santa_race_ci
+          POSTGRES_PASSWORD: ci-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: 型チェック
+        run: npm run typecheck
+      - name: ゲームとSQLのテスト
+        run: npm test
+      - name: PostgreSQLの並行抽選・ビンゴ順位
+        run: node tests/postgres-race.mjs
+        env:
+          PGHOST: localhost
+          PGDATABASE: santa_race_ci
+          PGUSER: postgres
+          PGPASSWORD: ci-only
+      - name: ブラウザで参加・抽選・復帰を検証
+        run: |
+          npx playwright install --with-deps chromium webkit
+          npm run test:e2e
+      - name: 本番ビルド
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: GitHub Pagesへ公開
+        id: publish
+        uses: actions/deploy-pages@v4
