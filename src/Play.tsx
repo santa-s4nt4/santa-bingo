@@ -35,7 +35,8 @@ import {
   type Player,
   type Snapshot,
 } from './game'
-import { bingoLogo, errorText, Modal, Spark } from './Entry'
+import { bingoCall, bingoLogo, errorText, Modal, Spark } from './Entry'
+import { profileFact } from './profileFacts'
 import { localTime, useRoom, useWakeLock } from './useRoom'
 
 let audio: AudioContext | undefined
@@ -143,15 +144,20 @@ function DrawShow({
           <span>{letter(n)}</span>
           <b>{n}</b>
         </div>
-        <p
-          className={phase === 'reveal' ? 'drawResult' : undefined}
-          aria-live="polite"
-        >
-          {phase === 'spinning'
-            ? 'サンタが数字を選んでいます。'
-            : drawAnnouncement(draw.number, card)}
+        <p aria-live="polite" aria-atomic="true">
+          {phase === 'spinning' ? (
+            <>
+              <span className="drawFactLabel">
+                <Spark /> さんたの自己紹介 <Spark />
+              </span>
+              <span className="drawFact">{profileFact(draw)}</span>
+            </>
+          ) : (
+            <span className="drawResult">
+              {drawAnnouncement(draw.number, card)}
+            </span>
+          )}
         </p>
-        <Spark className="showSpark" />
       </div>
     </dialog>
   )
@@ -173,7 +179,7 @@ function BingoParty({ close }: { close: () => void }) {
           ))}
         </div>
         <img src={bingoLogo} alt="" />
-        <p>大きな声で、さんたを呼んでください！</p>
+        <p>{bingoCall}</p>
         <button className="primary" onClick={close}>
           <Ticket size={18} />
           カードに戻る

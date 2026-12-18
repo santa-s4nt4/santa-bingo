@@ -30,7 +30,11 @@ function demoRoom(page: Page, replacement?: Snapshot) {
 test('参加・ヘルプ・リロード・未抽選のマス・設定', async ({ page }) => {
   await page.goto('?demo=1')
   await page.getByRole('button', { name: '遊び方' }).click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  const help = page.getByRole('dialog')
+  await expect(
+    help.getByText('さんたを呼ぼう！', { exact: true }),
+  ).toBeVisible()
+  await expect(help).not.toContainText('大きな声')
   await page.getByRole('button', { name: 'わかりました' }).click()
   await page.getByLabel('ニックネーム').fill('トナカイ')
   await page.getByRole('button', { name: 'ビンゴカードを受け取る' }).click()
@@ -127,7 +131,7 @@ test('司会と2参加者の抽選同期・連打・途中復帰・リセット'
   ).toBeVisible()
 })
 
-test('同じ33番でも各カードで案内を変え、司会には抽選番号を表示する', async ({
+test('抽選中の一言は全員共通、33番の結果は各カード別、司会には抽選番号を表示する', async ({
   page: host,
   context,
 }) => {
@@ -149,14 +153,14 @@ test('同じ33番でも各カードで案内を変え、司会には抽選番号
     const column = [31, 32, 0, p.nickname === 'A' ? 34 : 33, 35]
     column.forEach((n, row) => (p.card[row * 5 + 2] = n))
   }
-  // Start in an extended reveal phase so slow CI tabs can all observe it.
+  // Give all three tabs time to observe each phase, even on slow CI runners.
   s.draws = [
     {
       room_code: s.room.code,
       round: s.room.round,
       idx: 1,
       number: 33,
-      start_at: Date.now() - 40000,
+      start_at: Date.now(),
       duration: 60000,
       seed: 1,
     },
@@ -168,9 +172,23 @@ test('同じ33番でも各カードで案内を変え、司会には抽選番号
     miss.reload(),
     hit.reload(),
   ])
-  for (const tab of [host, miss, hit]) {
+  const tabs = [host, miss, hit]
+  const fact = host.locator('.drawFact')
+  await expect(fact).toBeVisible()
+  const line = await fact.innerText()
+  expect(line).toMatch(/\S/)
+  for (const tab of [miss, hit]) {
+    const playerFact = tab.locator('.drawFact')
+    await expect(playerFact).toBeVisible()
+    await expect(playerFact).toHaveText(line, { useInnerText: true })
+  }
+  s.draws[0].start_at = Date.now() - 40000
+  await demoRoom(host, s)
+  await Promise.all(tabs.map((tab) => tab.reload()))
+  for (const tab of tabs) {
     await expect(tab.locator('.rouletteBall.revealed b')).toHaveText('33')
-    await expect(tab.locator('.showTicket p')).toHaveText(
+    await expect(tab.locator('.drawFact')).toHaveCount(0)
+    await expect(tab.locator('.drawResult')).toHaveText(
       tab === miss ? '残念！' : 'N列の 33 番！',
     )
   }
@@ -210,6 +228,7 @@ test('手動マーク・リーチ・ビンゴ通知・景品・成立者カー�
   await expect(
     player.getByRole('heading', { name: 'BINGO!', exact: true }),
   ).toBeVisible()
+  await expect(player.locator('.celebration p')).toHaveText('さんたを呼ぼう！')
   await expect(host.locator('.winnerRow')).toContainText('ギフト')
   await host.getByLabel('景品済み').click()
   await expect(host.getByLabel('景品済み')).toBeChecked()

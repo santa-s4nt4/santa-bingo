@@ -142,6 +142,7 @@ export function Modal({
   )
 }
 export const bingoLogo = import.meta.env.BASE_URL + 'art/bingo-logo.webp?v=18'
+export const bingoCall = 'さんたを呼ぼう！'
 
 export function SantaLogo() {
   return (
@@ -212,8 +213,8 @@ const steps = [
   },
   {
     Icon: Gift,
-    name: 'ビンゴでさんたを呼ぼう！',
-    desc: '縦・横・斜めがそろったら、大きな声で「さんた！」',
+    name: bingoCall,
+    desc: '縦・横・斜めのどれか1列がそろったらビンゴ！',
   },
 ]
 export function Steps() {
