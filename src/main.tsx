@@ -15,6 +15,7 @@ import {
   errorText,
 } from './Entry'
 import { Play } from './Play'
+import { Profile } from './Profile'
 import * as api from './api'
 import type { Snapshot } from './game'
 import './style.css'
@@ -111,12 +112,24 @@ function RoomRoute({ code, host }: { code: string; host: boolean }) {
     />
   )
 }
+function currentPage() {
+  const profile = location.hash === '#/profile'
+  return {
+    profile,
+    hash: profile ? (history.state?.fromBingo ?? '#/') : location.hash,
+  }
+}
+
 function App() {
-  const [hash, setHash] = useState(location.hash),
+  const [{ hash, profile }, setPage] = useState(currentPage),
     [help, setHelp] = useState(false)
   useEffect(() => {
-    const update = () => {
-      setHash(location.hash)
+    const update = (event: HashChangeEvent) => {
+      if (location.hash === '#/profile' && !history.state?.fromBingo) {
+        const fromBingo = new URL(event.oldURL).hash || '#/'
+        history.replaceState({ fromBingo }, '')
+      }
+      setPage(currentPage())
       setHelp(false)
       window.scrollTo(0, 0)
     }
@@ -128,23 +141,27 @@ function App() {
   return (
     <>
       <Decorations />
-      <Header help={() => setHelp(true)} />
-      {(host || route[0] === 'room') && route[1] ? (
-        <RoomRoute key={hash} code={route[1].toUpperCase()} host={host} />
-      ) : host ? (
-        <HostLobby
-          open={(c) => {
-            location.hash = '/host/' + c
-          }}
-        />
-      ) : (
-        <Entry
-          joined={(s) => {
-            location.hash = '/room/' + s.room.code
-          }}
-        />
-      )}
-      {!host && <Footer />}
+      <Header help={() => setHelp(true)} backTo={profile ? hash : undefined} />
+      {profile && <Profile backTo={hash} />}
+      {/* Keep the ticket form and any live subscription mounted while reading. */}
+      <div className={profile ? 'bingoView behindProfile' : 'bingoView'}>
+        {(host || route[0] === 'room') && route[1] ? (
+          <RoomRoute key={hash} code={route[1].toUpperCase()} host={host} />
+        ) : host ? (
+          <HostLobby
+            open={(c) => {
+              location.hash = '/host/' + c
+            }}
+          />
+        ) : (
+          <Entry
+            joined={(s) => {
+              location.hash = '/room/' + s.room.code
+            }}
+          />
+        )}
+        {!host && <Footer />}
+      </div>
       {help && (
         <Modal title="遊び方" close={() => setHelp(false)}>
           <Steps />

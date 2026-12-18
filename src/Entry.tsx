@@ -17,6 +17,8 @@ import {
   Star,
   X,
   DoorOpen,
+  ArrowLeft,
+  ArrowRight,
 } from 'lucide-react'
 import * as api from './api'
 import { demoCode } from './demo'
@@ -34,11 +36,50 @@ export function Spark({ className = '' }: { className?: string }) {
     </svg>
   )
 }
-export function Header({ help }: { help: () => void }) {
+export function BackToBingo({
+  href,
+  compact = false,
+}: {
+  href: string
+  compact?: boolean
+}) {
+  return (
+    <a
+      className={compact ? 'helpbtn' : 'primary'}
+      href={href || '#/'}
+      onClick={(event) => {
+        if (
+          !history.state?.fromBingo ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return
+        event.preventDefault()
+        history.back()
+      }}
+    >
+      <ArrowLeft size={20} strokeWidth={3} />
+      {compact ? '戻る' : 'ビンゴに戻る'}
+    </a>
+  )
+}
+export function Header({
+  help,
+  backTo,
+}: {
+  help: () => void
+  backTo?: string
+}) {
   return (
     <header className="topbar">
       <div className="topinner">
-        <a className="brand" href="#/" aria-label="SANTA BINGO トップ">
+        <a
+          className="brand"
+          href={backTo || '#/'}
+          aria-label={backTo ? 'SANTA BINGO' : 'SANTA BINGO トップ'}
+        >
           <span className="brandball">18</span> SANTA BINGO
         </a>
         <div className="navright">
@@ -46,9 +87,13 @@ export function Header({ help }: { help: () => void }) {
             <span />
             {api.modeLabel}
           </span>
-          <button className="helpbtn" aria-label="遊び方" onClick={help}>
-            <CircleHelp size={19} strokeWidth={2.6} /> 遊び方
-          </button>
+          {backTo ? (
+            <BackToBingo href={backTo} compact />
+          ) : (
+            <button className="helpbtn" aria-label="遊び方" onClick={help}>
+              <CircleHelp size={19} strokeWidth={2.6} /> 遊び方
+            </button>
+          )}
         </div>
       </div>
     </header>
@@ -98,22 +143,31 @@ export function Modal({
 }
 export const bingoLogo = import.meta.env.BASE_URL + 'art/bingo-logo.webp?v=18'
 
+export function SantaLogo() {
+  return (
+    <img
+      className="santa"
+      src={bingoLogo}
+      alt="SANTA BINGO"
+      width={1327}
+      height={1185}
+      fetchPriority="high"
+    />
+  )
+}
+
 export function Poster() {
   return (
     <section className="poster">
       <h1>
-        <img
-          className="santa"
-          src={bingoLogo}
-          alt="SANTA BINGO"
-          width={1327}
-          height={1185}
-          fetchPriority="high"
-        />
+        <SantaLogo />
       </h1>
-      <p className="credit">
-        <span>presented by</span> さんた<small>（本名）</small>
-      </p>
+      <a className="credit" href="#/profile" aria-label="さんたの自己紹介">
+        <span>presented by</span> さんた
+        <small>
+          自己紹介 <ArrowRight size={15} strokeWidth={3} />
+        </small>
+      </a>
     </section>
   )
 }
@@ -129,7 +183,7 @@ export function Decorations() {
       <div className="candy">
         <i />
       </div>
-      <div className="ornamentBall">7</div>
+      <div className="ornamentBall">18</div>
       <div className="ornamentBall second">31</div>
       {[1, 2, 3, 4, 5, 6].map((i) => (
         <Star
@@ -183,6 +237,10 @@ export function Steps() {
 export function Footer() {
   return (
     <footer className="footer">
+      <a className="footerProfile" href="#/profile">
+        <CircleUserRound size={17} strokeWidth={2.5} />
+        さんたの自己紹介
+      </a>
       <a href="#/host">
         <MicVocal size={17} strokeWidth={2.5} />
         司会者ページ

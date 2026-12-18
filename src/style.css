@@ -241,6 +241,8 @@ p {
   }
 }
 .credit {
+  width: max-content;
+  min-height: 42px;
   transform: rotate(-3deg);
   margin: 14px auto 0;
   justify-content: center;
@@ -258,8 +260,25 @@ p {
   margin-right: 4px;
 }
 .credit small {
-  font-size: 0.86em;
-  margin-left: -8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 30px;
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 2px 2px var(--ink);
+  font-size: 0.85rem;
+  margin-left: 6px;
+}
+.credit:hover small,
+.credit:focus-visible small {
+  background: var(--cream);
+}
+.credit:active small {
+  box-shadow: none;
+  transform: translate(2px, 2px);
 }
 .credit:before,
 .credit:after {
@@ -300,6 +319,7 @@ p {
   padding: 29px 37px 37px;
 }
 .entryTicket h2,
+.profile h1,
 .hostlobby h2:not(.subhead) {
   display: flex;
   align-items: center;
@@ -310,7 +330,8 @@ p {
   font: 400 2.32rem/1.25 var(--display);
   margin-bottom: 24px;
 }
-.entryTicket h2 svg {
+.entryTicket h2 svg,
+.profile h1 svg {
   flex: none;
   width: 24px;
   height: 24px;
@@ -319,7 +340,8 @@ p {
   stroke-width: 2.4;
   transform: rotate(-13deg);
 }
-.entryTicket h2 svg:last-child {
+.entryTicket h2 svg:last-child,
+.profile h1 svg:last-child {
   transform: rotate(14deg);
 }
 .entryForm {
@@ -437,6 +459,8 @@ p {
 }
 .footer {
   display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   padding: 14px 0 32px;
@@ -447,6 +471,12 @@ p {
   gap: 7px;
   padding: 6px 0;
   border-bottom: 1px solid #fff5d987;
+}
+.footer .footerProfile {
+  display: none;
+}
+.game ~ .footer .footerProfile {
+  display: flex;
 }
 .footer a:hover,
 .backlink:hover,
@@ -1407,8 +1437,63 @@ dialog:has(.celebration) h2 {
   letter-spacing: 0;
   line-height: 1.05;
 }
-#root:has(.game) .ornaments > :not(.sparkDots) {
+#root:has(.game):not(:has(.profile)) .ornaments > :not(.sparkDots) {
   display: none;
+}
+.bingoView,
+.behindProfile > .game {
+  display: contents;
+}
+/* A draw dialog can still appear over the profile during a live game. */
+.behindProfile > :not(.game),
+.behindProfile > .game > :not(dialog) {
+  display: none;
+}
+.profile {
+  max-width: 680px;
+  padding: 4px 0 60px;
+}
+.profile .santa {
+  width: min(265px, 55vw);
+  margin: 0 auto 24px;
+}
+.profileTicket {
+  overflow: hidden;
+}
+.profileBody {
+  --gutter: clamp(22px, 5.5vw, 48px);
+  padding: 30px var(--gutter) 38px;
+  font-size: 1.075rem;
+  line-break: strict;
+}
+.profile h1 {
+  font-size: clamp(1.6rem, 6.4vw, 2.35rem);
+  gap: clamp(7px, 2vw, 14px);
+  outline: none;
+}
+.profileBody p {
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.profileBody p span {
+  display: inline-block;
+}
+.profileClosing p {
+  text-wrap: balance;
+}
+.profileBody > p + p {
+  margin-top: 0.85em;
+}
+.profileBody .ticketCut {
+  margin: 29px calc(-1 * var(--gutter)) 24px;
+}
+.profileClosing {
+  color: var(--green);
+}
+.profileBody .primary {
+  max-width: 305px;
+  margin: 28px auto 0;
 }
 @media (max-width: 1350px) {
   .landing {
@@ -1562,15 +1647,20 @@ dialog:has(.celebration) h2 {
   }
   .credit {
     font-size: 0.92rem;
-    margin-top: 5px;
+    margin: 3px 0 0;
     white-space: nowrap;
     gap: 3px;
+    position: relative;
+    left: 50%;
+    transform: translateX(-50%) rotate(-3deg);
   }
   .credit span {
     font-size: 0.8rem;
   }
   .credit small {
-    margin-left: -5px;
+    margin-left: 4px;
+    font-size: 0.76rem;
+    padding: 5px 8px;
   }
   .credit:before,
   .credit:after {
@@ -1639,7 +1729,30 @@ dialog:has(.celebration) h2 {
   .hostLanding .poster {
     width: min(52vw, 250px);
   }
-  .hostLanding .credit {
+  .profile {
+    padding: 12px 0 36px;
+  }
+  .profile .santa {
+    margin-bottom: 20px;
+  }
+  .profileBody {
+    padding-block: 22px 27px;
+    font-size: 1rem;
+  }
+  .profile h1 {
+    margin-bottom: 18px;
+  }
+  .profile h1 svg {
+    width: 18px;
+    height: 18px;
+  }
+  #root:has(.profile) .ornamentBall {
+    top: 13%;
+  }
+  #root:has(.profile) .ornamentBall.second {
+    top: 15%;
+  }
+  #root:has(.profile) .giftbox {
     display: none;
   }
   .ornamentBall {
@@ -1785,6 +1898,10 @@ dialog:has(.celebration) h2 {
   }
 }
 @media (max-width: 389px) {
+  .giftbox {
+    left: 0;
+    scale: 0.48;
+  }
   .navright {
     gap: 8px;
   }
@@ -1799,7 +1916,9 @@ dialog:has(.celebration) h2 {
     padding: 6px 9px;
   }
   .brandball {
-    display: none;
+    width: 27px;
+    height: 27px;
+    font-size: 0.8rem;
   }
   .primary {
     font-size: 0.94rem;
@@ -1827,6 +1946,10 @@ dialog:has(.celebration) h2 {
 @media (max-width: 339px) {
   .brand {
     font-size: 0.88rem;
+  }
+  .footer {
+    gap: 12px;
+    font-size: 0.82rem;
   }
   .helpbtn svg {
     display: none;
