@@ -160,12 +160,12 @@ function BingoParty({ close }: { close: () => void }) {
               style={{
                 left: ((i * 37) % 100) + '%',
                 animationDelay: -(i * 0.19) + 's',
-                background: ['#ce4935', '#edbf5c', '#62886c'][i % 3],
+                background: ['#ed3a23', '#ffcc32', '#0a914e'][i % 3],
               }}
             />
           ))}
         </div>
-        <img src={import.meta.env.BASE_URL + 'art/santa.webp'} alt="" />
+        <img src={import.meta.env.BASE_URL + 'art/bingo-logo.webp'} alt="" />
         <p>大きな声で、さんたを呼んでください！</p>
         <button className="primary" onClick={close}>
           <Ticket size={18} />
@@ -443,7 +443,7 @@ export function Play({ initial, host }: { initial: Snapshot; host: boolean }) {
         </div>
       )}
       <div className="gameLayout">
-        <div>
+        <div className={host ? 'hostColumn' : undefined}>
           {host ? (
             <section className="panel hostbox">
               <div className="sectiontag">

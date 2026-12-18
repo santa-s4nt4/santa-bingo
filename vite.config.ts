@@ -4,7 +4,9 @@ import react from '@vitejs/plugin-react'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_SUPABASE_')
   const url = env.VITE_SUPABASE_URL?.trim(),
-    key = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
+    key = (
+      env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY
+    )?.trim()
   if (!!url !== !!key)
     throw new Error('SupabaseのURLと公開用キーは両方を設定してください。')
   if (url && key) {
@@ -30,5 +32,13 @@ export default defineConfig(({ mode }) => {
     if (!publicKey)
       throw new Error('設定できるのはpublishableキーまたは従来のanonキーです。')
   }
-  return { base: '/santa-bingo/', plugins: [react()] }
+  return {
+    base: process.env.VERCEL === '1' ? '/' : '/santa-bingo/',
+    plugins: [react()],
+    define: {
+      'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(
+        key || '',
+      ),
+    },
+  }
 })

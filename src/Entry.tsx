@@ -14,7 +14,7 @@ import {
   Gift,
   CircleUserRound,
   Hash,
-  Snowflake,
+  Star,
   X,
   DoorOpen,
 } from 'lucide-react'
@@ -39,8 +39,7 @@ export function Header({ help }: { help: () => void }) {
     <header className="topbar">
       <div className="topinner">
         <a className="brand" href="#/" aria-label="SANTA BINGO トップ">
-          <Spark />
-          SANTA BINGO
+          <span className="brandball">25</span> SANTA BINGO
         </a>
         <div className="navright">
           <span className="mode">
@@ -48,8 +47,7 @@ export function Header({ help }: { help: () => void }) {
             {api.modeLabel}
           </span>
           <button className="helpbtn" aria-label="遊び方" onClick={help}>
-            <CircleHelp size={17} />
-            <span>遊び方</span>
+            <CircleHelp size={19} strokeWidth={2.6} /> 遊び方
           </button>
         </div>
       </div>
@@ -100,43 +98,51 @@ export function Modal({
 }
 export function Poster() {
   return (
-    <section
-      className="poster"
-      aria-label="SANTA BINGO presented by さんた（本名）"
-    >
-      <div className="posterFrame" />
-      <div className="posterCopy">
-        <div className="party">
-          <i />
-          YEAR-END BINGO PARTY
-          <i />
-        </div>
-        <h1>
-          <span>SANTA</span>
-          <span>BINGO</span>
-        </h1>
-        <p>
-          <em>presented by</em> さんた<span>（本名）</span>
-        </p>
-      </div>
-      <div className="posterRays" />
-      <div className="posterDots" />
-      <Spark className="burst s1" />
-      <Spark className="burst s2" />
-      <Spark className="burst s3" />
-      <Spark className="burst s4" />
-      <Snowflake className="flake f1" />
-      <Snowflake className="flake f2" />
-      <img
-        className="santa"
-        src={import.meta.env.BASE_URL + 'art/santa.webp'}
-        alt=""
-        fetchPriority="high"
-      />
-      <div className="checker" aria-hidden="true" />
+    <section className="poster">
+      <h1>
+        <img
+          className="santa"
+          src={import.meta.env.BASE_URL + 'art/bingo-logo.webp'}
+          alt="SANTA BINGO"
+          width={1327}
+          height={1185}
+          fetchPriority="high"
+        />
+      </h1>
+      <p className="credit">
+        <span>presented by</span> さんた<small>（本名）</small>
+      </p>
     </section>
   )
 }
+
+export function Decorations() {
+  return (
+    <div className="ornaments" aria-hidden="true">
+      <div className="giftbox">
+        <i />
+        <i />
+        <b />
+      </div>
+      <div className="candy">
+        <i />
+      </div>
+      <div className="ornamentBall">7</div>
+      <div className="ornamentBall second">31</div>
+      {[1, 2, 3, 4, 5, 6].map((i) => (
+        <Star
+          key={i}
+          className={'star star' + i}
+          fill="currentColor"
+          stroke="var(--ink)"
+          strokeWidth={2.1}
+        />
+      ))}
+      <div className="sparkDots" />
+    </div>
+  )
+}
+
 const steps = [
   {
     Icon: Ticket,
@@ -175,11 +181,8 @@ export function Steps() {
 export function Footer() {
   return (
     <footer className="footer">
-      <span>
-        <Spark /> SANTA BINGO
-      </span>
       <a href="#/host">
-        <MicVocal size={15} />
+        <MicVocal size={17} strokeWidth={2.5} />
         司会者ページ
       </a>
     </footer>
@@ -221,18 +224,20 @@ export function Entry({
   return (
     <main className="wrap landing">
       <Poster />
-      <div className="entrygrid">
-        <section className="ticket panel">
-          <div className="ticketHead">
-            <div className="sectiontag">
-              <Ticket size={16} /> ENTRY TICKET
-            </div>
-            <span className="ticketStars">✦ ✦ ✦</span>
-          </div>
-          <div className="ticketBody">
-            <h2>ゲームに参加</h2>
-            <p className="subcopy">コードとニックネームを入力してください。</p>
-            <form onSubmit={enter} className="entryForm">
+      <section className="entryTicket panel">
+        <div className="stripes" aria-hidden="true" />
+        <div className="ticketBody">
+          <h2>
+            <Star />
+            <span>ゲームに参加</span>
+            <Star />
+          </h2>
+          <form onSubmit={enter} className="entryForm">
+            {roomCode ? (
+              <p className="invited">
+                ルームコード <strong>{code}</strong>
+              </p>
+            ) : (
               <label>
                 ルームコード
                 <div className="inputwrap">
@@ -248,51 +253,47 @@ export function Entry({
                   />
                 </div>
               </label>
-              <label>
-                ニックネーム
-                <div className="inputwrap">
-                  <CircleUserRound />
-                  <input
-                    required
-                    maxLength={20}
-                    autoComplete="nickname"
-                    placeholder="例：トナカイさん"
-                    value={nickname}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </div>
-              </label>
-              {error && (
-                <p className="error" role="alert">
-                  {error}
-                </p>
-              )}
-              <button className="primary" disabled={busy}>
-                <Ticket size={20} />
-                {busy ? 'カードを発行中…' : 'ビンゴカードを受け取る'}
-              </button>
-            </form>
-          </div>
-          <div className="ticketStub">
-            <Radio size={14} />
-            {api.demo
-              ? 'デモの進行はこのブラウザに保存されます。'
-              : '同じブラウザでカードを復元できます。'}
-            <i className="barcode" aria-hidden="true" />
-          </div>
-        </section>
-        <section className="guide panel">
-          <div className="sectiontag">
-            <span className="shortline" /> HOW TO PLAY
-          </div>
-          <h2>遊び方</h2>
-          <Steps />
-        </section>
-      </div>
+            )}
+            <label>
+              ニックネーム
+              <div className="inputwrap">
+                <CircleUserRound />
+                <input
+                  required
+                  maxLength={20}
+                  autoComplete="nickname"
+                  placeholder="例：トナカイさん"
+                  value={nickname}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+            </label>
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="ticketCut" aria-hidden="true" />
+            <button className="primary" disabled={busy}>
+              <Ticket size={23} strokeWidth={2.4} />
+              {busy ? 'カードを発行中…' : 'ビンゴカードを受け取る'}
+            </button>
+          </form>
+          {api.demo && (
+            <p className="demoNotice">このブラウザだけで遊べるデモです。</p>
+          )}
+        </div>
+      </section>
     </main>
   )
 }
-export function HostLobby({ open }: { open: (code: string) => void }) {
+export function HostLobby({
+  open,
+  resume,
+}: {
+  open: (code: string) => void
+  resume?: string
+}) {
   const [ready, setReady] = useState(false),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
@@ -303,6 +304,7 @@ export function HostLobby({ open }: { open: (code: string) => void }) {
     [password, setPassword] = useState('')
   async function load() {
     const ok = await api.hostReady()
+    if (ok && resume) return open(resume)
     setReady(ok)
     if (ok) setList(await api.rooms())
   }
@@ -332,15 +334,14 @@ export function HostLobby({ open }: { open: (code: string) => void }) {
     }
   }
   return (
-    <main className="wrap narrow">
-      <a className="backlink" href="#/">
-        参加画面に戻る
-      </a>
+    <main className="wrap landing hostLanding">
+      <Poster />
       <section className="panel hostlobby">
-        <div className="sectiontag">
-          <MicVocal size={16} /> HOST DESK
-        </div>
-        <h1>司会者ページ</h1>
+        <div className="stripes" aria-hidden="true" />
+        <h2>
+          <MicVocal size={26} />
+          司会者ページ
+        </h2>
         {loading ? (
           <p>読み込み中…</p>
         ) : (
@@ -421,6 +422,9 @@ export function HostLobby({ open }: { open: (code: string) => void }) {
             )}
           </>
         )}
+        <a className="backlink" href="#/">
+          参加画面に戻る
+        </a>
         {error && (
           <p role="alert" className="error">
             {error}

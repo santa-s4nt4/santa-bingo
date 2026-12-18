@@ -18,58 +18,70 @@ export function useRoom(code: string, host: boolean, initial: Snapshot) {
     [],
   )
   useEffect(() => {
-    let alive = true,
-      subscribed = false,
-      fetching = false,
-      queued = false,
-      measuring = false
-    let version = 0
+    let alive = true
+    let subscribed = false
+    let pending: Promise<void> | undefined
+    let queued = false
+    let measuring = false
+    let calibrated = api.demo
+    let retryClock: number | undefined
+    let needsSnapshot = false
+    let recoveringUntil = 0
     const connectionState = () =>
       setConnection(
-        !navigator.onLine ? 'オフライン' : subscribed ? '接続中' : '再接続中',
+        !navigator.onLine
+          ? 'オフライン'
+          : subscribed && calibrated && !needsSnapshot
+            ? '接続中'
+            : '再接続中',
       )
-    const sync = async () => {
-      if (fetching) {
+    const sync = () => {
+      if (pending) {
         queued = true
-        return
+        return pending
       }
-      fetching = true
-      try {
+      // A tap or reconnect during an outstanding read needs one fresh snapshot
+      // even if the original read belonged to a now-disconnected network.
+      pending = (async () => {
         do {
           queued = false
-          const before = version
-          const data = await api.snapshot(code, host)
-          if (!alive) return
-          if (!data) throw new Error('room unavailable')
-          setState((prev) => {
-            if (data.room.round < prev.room.round) return prev
-            if (
-              prev.room.round === data.room.round &&
-              data.draws.length < prev.draws.length
-            )
-              return { ...data, draws: prev.draws }
-            return data
-          })
-          if (before !== version) queued = true
+          try {
+            const data = await api.snapshot(code, host)
+            if (!alive) return
+            if (!data) throw new Error('room unavailable')
+            setState((prev) => api.reconcileSnapshot(prev, data))
+            needsSnapshot = false
+          } catch {
+            if (!alive) return
+            needsSnapshot = true
+          }
           connectionState()
         } while (queued && alive)
-      } catch {
-        if (alive) setConnection(navigator.onLine ? '再接続中' : 'オフライン')
-      } finally {
-        fetching = false
-      }
+      })().finally(() => {
+        pending = undefined
+      })
+      return pending
+    }
+    const applyClock = (value: number) => {
+      if (!alive) return
+      calibrated = true
+      setOffset(value)
+      setClockReady(true)
+      connectionState()
     }
     const calibrate = async () => {
-      if (measuring) return
+      if (measuring || document.hidden || !navigator.onLine) return
+      clearTimeout(retryClock)
       measuring = true
       try {
-        const value = await api.measureClock(host)
-        if (alive) {
-          setOffset(value)
-          setClockReady(true)
-        }
+        applyClock(
+          await api.measureClock(host, calibrated ? undefined : applyClock),
+        )
       } catch {
-        /* Poll retries after a disconnect. */
+        if (!alive) return
+        // A failed first calibration must not hide every draw until the next two-minute poll.
+        retryClock = window.setTimeout(calibrate, 2000 + Math.random() * 1000)
+        connectionState()
       } finally {
         measuring = false
       }
@@ -84,18 +96,23 @@ export function useRoom(code: string, host: boolean, initial: Snapshot) {
         void sync()
       }
     }
+    const resume = () => {
+      if (document.hidden) return
+      // A mobile WebSocket can remain nominally open across a network switch.
+      // Check the small SQL head while the socket detects a stale connection.
+      recoveringUntil = performance.now() + 30000
+      restore()
+    }
     refreshFn.current = sync
     const stop = api.subscribe(
       code,
       host,
       () => {
-        version++
-        void sync()
+        if (alive) void sync()
       },
       (d) => {
         if (!alive) return
         const current = stateRef.current
-        version++
         add(d)
         if (d.round !== current.room.round || d.idx > current.draws.length + 1)
           void sync()
@@ -119,14 +136,21 @@ export function useRoom(code: string, host: boolean, initial: Snapshot) {
       async () => {
         if (
           api.demo ||
-          subscribed ||
+          (subscribed &&
+            !needsSnapshot &&
+            performance.now() >= recoveringUntil) ||
           checkingHead ||
+          pending ||
           document.hidden ||
           !navigator.onLine
         )
           return
         checkingHead = true
         try {
+          if (needsSnapshot) {
+            await sync()
+            return
+          }
           const latest = await api.head(code, host)
           if (!alive || !latest) return
           const current = stateRef.current
@@ -148,10 +172,10 @@ export function useRoom(code: string, host: boolean, initial: Snapshot) {
     const clocks = window.setInterval(() => {
       if (!document.hidden) void calibrate()
     }, 120000)
-    window.addEventListener('online', restore)
+    window.addEventListener('online', resume)
     window.addEventListener('offline', connectionState)
-    window.addEventListener('pageshow', restore)
-    document.addEventListener('visibilitychange', restore)
+    window.addEventListener('pageshow', resume)
+    document.addEventListener('visibilitychange', resume)
     return () => {
       alive = false
       stop()
@@ -159,10 +183,11 @@ export function useRoom(code: string, host: boolean, initial: Snapshot) {
       clearInterval(fallback)
       clearInterval(beats)
       clearInterval(clocks)
-      window.removeEventListener('online', restore)
+      clearTimeout(retryClock)
+      window.removeEventListener('online', resume)
       window.removeEventListener('offline', connectionState)
-      window.removeEventListener('pageshow', restore)
-      document.removeEventListener('visibilitychange', restore)
+      window.removeEventListener('pageshow', resume)
+      document.removeEventListener('visibilitychange', resume)
     }
   }, [code, host, add])
   return { state, connection, offset, clockReady, refresh, add }

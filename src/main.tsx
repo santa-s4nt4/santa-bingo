@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource/archivo-black/latin-400.css'
+import '@fontsource/cherry-bomb-one/latin-400.css'
+import '@fontsource/cherry-bomb-one/japanese-400.css'
+import '@fontsource/zen-maru-gothic/700.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import {
+  Decorations,
   Entry,
   Footer,
   Header,
@@ -18,6 +21,7 @@ import './style.css'
 
 function RoomRoute({ code, host }: { code: string; host: boolean }) {
   const [retryable, setRetryable] = useState(false)
+  const [needsLogin, setNeedsLogin] = useState(false)
   const [data, setData] = useState<Snapshot | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
@@ -26,7 +30,7 @@ function RoomRoute({ code, host }: { code: string; host: boolean }) {
     let live = true
     async function load() {
       if (host && !(await api.hostReady())) {
-        location.hash = '/host'
+        if (live) setNeedsLogin(true)
         return
       }
       const initial = await api.snapshot(code, host)
@@ -86,6 +90,16 @@ function RoomRoute({ code, host }: { code: string; host: boolean }) {
         </section>
       </main>
     )
+  if (needsLogin)
+    return (
+      <HostLobby
+        resume={code}
+        open={() => {
+          setNeedsLogin(false)
+          retry((v) => v + 1)
+        }}
+      />
+    )
   if (data) return <Play host={host} initial={data} />
   return (
     <Entry
@@ -113,6 +127,7 @@ function App() {
     host = route[0] === 'host'
   return (
     <>
+      <Decorations />
       <Header help={() => setHelp(true)} />
       {(host || route[0] === 'room') && route[1] ? (
         <RoomRoute key={hash} code={route[1].toUpperCase()} host={host} />
@@ -129,7 +144,7 @@ function App() {
           }}
         />
       )}
-      <Footer />
+      {!host && <Footer />}
       {help && (
         <Modal title="遊び方" close={() => setHelp(false)}>
           <Steps />

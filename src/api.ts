@@ -13,7 +13,7 @@ const url = import.meta.env.VITE_SUPABASE_URL?.trim()
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
 export const demo =
   (!url && !key) || new URLSearchParams(location.search).get('demo') === '1'
-export const modeLabel = demo ? 'デモモード' : 'オンライン会場'
+export const modeLabel = demo ? 'デモモード' : 'オンライン'
 const clients = new Map<boolean, SupabaseClient>()
 function client(host: boolean) {
   if (!url || !key)
@@ -38,10 +38,11 @@ async function rpc<T>(
   host: boolean,
   name: string,
   args: Record<string, unknown> = {},
+  timeoutMs = 15000,
 ): Promise<T> {
   const { data, error } = await client(host)
     .rpc('bingo_' + name, args)
-    .abortSignal(AbortSignal.timeout(15000))
+    .abortSignal(AbortSignal.timeout(timeoutMs))
   if (error) throw new Error(error.message)
   return data as T
 }
@@ -142,13 +143,23 @@ export async function draw(s: Snapshot) {
       })
 }
 export async function mark(room: Room, n: number) {
-  return demo
-    ? local.markDemo(room.code, room.round, n)
-    : rpc(false, 'mark', {
-        p_code: room.code,
-        p_round: room.round,
-        p_number: n,
-      })
+  if (demo) return local.markDemo(room.code, room.round, n)
+  // The server serializes a mark by round, player and number. Retrying a tap
+  // is safe even when the response to a successful first request was lost.
+  const args = { p_code: room.code, p_round: room.round, p_number: n }
+  try {
+    return await rpc(false, 'mark', args, 4500)
+  } catch (e) {
+    if (
+      !(e instanceof Error) ||
+      !/timeout|abort|network|failed to fetch|fetch failed|load failed|まだこの数字は開けられません/i.test(
+        e.message,
+      )
+    )
+      throw e
+    await new Promise((resolve) => setTimeout(resolve, 650))
+    return rpc(false, 'mark', args, 8000)
+  }
 }
 export async function award(room: Room, id: string, value: boolean) {
   return demo
@@ -165,19 +176,26 @@ export async function heartbeat(code: string) {
     ? local.heartbeatDemo(code)
     : rpc(false, 'heartbeat', { p_code: code })
 }
-export async function measureClock(host: boolean) {
+export async function measureClock(
+  host: boolean,
+  firstSample?: (offset: number) => void,
+) {
   if (demo) return 0
-  let best = Infinity,
-    offset = 0
+  let best = Infinity
+  let offset: number | undefined
   for (let i = 0; i < 3; i++) {
     const start = performance.timeOrigin + performance.now()
-    const time = await rpc<number>(host, 'now')
+    const time = await rpc<number>(host, 'now', {}, 2500).catch(() => null)
     const end = performance.timeOrigin + performance.now()
-    if (end - start < best) {
-      best = end - start
-      offset = time - (start + end) / 2
-    }
+    if (time === null || !Number.isFinite(time) || end - start >= best) continue
+    // Newly joined phones can start an in-progress draw after the first good sample.
+    const next = time - (start + end) / 2
+    if (offset === undefined) firstSample?.(next)
+    best = end - start
+    offset = next
   }
+  if (offset === undefined)
+    throw new Error('サーバー時刻を取得できませんでした。')
   return offset
 }
 export function subscribe(
@@ -192,7 +210,13 @@ export function subscribe(
     return local.observeDemo(code, onChange)
   }
   const db = client(host)
-  const channel = db.channel('bingo-' + code + '-' + (host ? 'host' : 'player'))
+  const channel = db.channel(
+    'bingo-' + code + '-' + (host ? 'host' : 'player'),
+    {
+      // Keep the HTTP fallback active until the DB changefeed itself is ready.
+      config: { postgres_changes_options: { wait: true } },
+    },
+  )
   if (host) {
     // The host receives its draw in the RPC response, leaving the fan-out for the phones.
     channel.on(
@@ -237,6 +261,16 @@ export const appendDraw = (s: Snapshot, d: Draw) => ({
   ...s,
   draws: mergeDraw(s.draws, d, s.room),
 })
+// A snapshot read can start just before a Realtime event arrives, including one
+// with a missing predecessor. Keep the newer tail while filling holes from SQL.
+export function reconcileSnapshot(previous: Snapshot, incoming: Snapshot) {
+  if (incoming.room.round < previous.room.round) return previous
+  if (incoming.room.round > previous.room.round) return incoming
+  const tail = previous.draws.filter((d) => d.idx > incoming.draws.length)
+  return tail.length
+    ? { ...incoming, draws: [...incoming.draws, ...tail] }
+    : incoming
+}
 export function joinUrl(code: string) {
   const u = new URL(location.href)
   u.searchParams.delete('player')
