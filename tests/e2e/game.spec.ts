@@ -1,5 +1,31 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import type { Snapshot } from '../../src/game'
+
+// Use the isolated browser context's demo room. Await commit before reloading.
+function demoRoom(page: Page, replacement?: Snapshot) {
+  return page.evaluate(
+    (next) =>
+      new Promise<Snapshot>((resolve, reject) => {
+        const open = indexedDB.open('santa-bingo-demo')
+        open.onupgradeneeded = () => open.transaction?.abort()
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const db = open.result
+          const tx = db.transaction('rooms', next ? 'readwrite' : 'readonly')
+          const rooms = tx.objectStore('rooms')
+          if (next) rooms.put(next, 'SANTA75')
+          const read = rooms.get('SANTA75')
+          tx.onabort = () => reject(tx.error)
+          tx.oncomplete = () => {
+            if (read.result) resolve(read.result)
+            else reject(new Error('デモルーム SANTA75 がありません。'))
+          }
+          db.close()
+        }
+      }),
+    replacement,
+  )
+}
 
 test('参加・ヘルプ・リロード・未抽選のマス・設定', async ({ page }) => {
   await page.goto('?demo=1')
@@ -14,9 +40,7 @@ test('参加・ヘルプ・リロード・未抽選のマス・設定', async ({
   const numbers = await page.locator('.cell').allTextContents()
   await page.reload()
   await expect(page.locator('.cell')).toHaveText(numbers)
-  const data: Snapshot = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('santa.demo.v1.room.SANTA75')!),
-  )
+  const data = await demoRoom(page)
   const uncalled = data.players[0].card.find(
     (n) => n && !data.draws.some((d) => d.number === n),
   )
@@ -118,29 +142,26 @@ test('同じ33番でも各カードで案内を変え、司会には抽選番号
       return tab
     }),
   )
-  await host.evaluate(() => {
-    const key = 'santa.demo.v1.room.SANTA75',
-      s: Snapshot = JSON.parse(localStorage.getItem(key)!)
-    // The first player misses. The host must not inherit that player's result.
-    s.players.sort((a, b) => a.nickname.localeCompare(b.nickname))
-    for (const p of s.players) {
-      const column = [31, 32, 0, p.nickname === 'A' ? 34 : 33, 35]
-      column.forEach((n, row) => (p.card[row * 5 + 2] = n))
-    }
-    // Start in an extended reveal phase so slow CI tabs can all observe it.
-    s.draws = [
-      {
-        room_code: s.room.code,
-        round: s.room.round,
-        idx: 1,
-        number: 33,
-        start_at: Date.now() - 40000,
-        duration: 60000,
-        seed: 1,
-      },
-    ]
-    localStorage.setItem(key, JSON.stringify(s))
-  })
+  const s = await demoRoom(host)
+  // The first player misses. The host must not inherit that player's result.
+  s.players.sort((a, b) => a.nickname.localeCompare(b.nickname))
+  for (const p of s.players) {
+    const column = [31, 32, 0, p.nickname === 'A' ? 34 : 33, 35]
+    column.forEach((n, row) => (p.card[row * 5 + 2] = n))
+  }
+  // Start in an extended reveal phase so slow CI tabs can all observe it.
+  s.draws = [
+    {
+      room_code: s.room.code,
+      round: s.room.round,
+      idx: 1,
+      number: 33,
+      start_at: Date.now() - 40000,
+      duration: 60000,
+      seed: 1,
+    },
+  ]
+  await demoRoom(host, s)
   // Load the fixture in all tabs, discarding the eight sample draws in memory.
   await Promise.all([
     host.goto('?demo=1#/host/SANTA75'),
@@ -164,22 +185,18 @@ test('手動マーク・リーチ・ビンゴ通知・景品・成立者カー�
   await player.getByRole('button', { name: 'ビンゴカードを受け取る' }).click()
   await expect(player.locator('.cell')).toHaveCount(25)
   // Seed only this test context with five completed draws, then exercise the UI.
-  const row: number[] = await player.evaluate(() => {
-    const key = 'santa.demo.v1.room.SANTA75',
-      s: Snapshot = JSON.parse(localStorage.getItem(key)!)
-    const row = s.players[0].card.slice(0, 5)
-    s.draws = row.map((n, i) => ({
-      room_code: s.room.code,
-      round: 1,
-      idx: i + 1,
-      number: n,
-      start_at: 0,
-      duration: 3800,
-      seed: i,
-    }))
-    localStorage.setItem(key, JSON.stringify(s))
-    return row
-  })
+  const s = await demoRoom(player)
+  const row = s.players[0].card.slice(0, 5)
+  s.draws = row.map((n, i) => ({
+    room_code: s.room.code,
+    round: 1,
+    idx: i + 1,
+    number: n,
+    start_at: 0,
+    duration: 3800,
+    seed: i,
+  }))
+  await demoRoom(player, s)
   await player.reload()
   const host = await context.newPage()
   await host.goto('?demo=1#/host/SANTA75')

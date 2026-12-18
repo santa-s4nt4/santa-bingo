@@ -115,7 +115,7 @@ export async function snapshot(
   host: boolean,
 ): Promise<Snapshot | null> {
   if (demo) {
-    const s = local.readDemo(code)
+    const s = await local.readDemo(code)
     if (!s || host) return s
     s.players = s.players.filter((p) => p.id === local.demoId())
     s.winners = s.winners.filter((w) => w.participant_id === local.demoId())

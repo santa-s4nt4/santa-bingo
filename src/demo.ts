@@ -1,3 +1,4 @@
+import { createStore, get, set, update, values } from 'idb-keyval'
 import {
   balls,
   evaluate,
@@ -13,7 +14,10 @@ import {
 
 const prefix = 'santa.demo.v1.'
 export const demoCode = 'SANTA75'
-const storeKey = (code: string) => prefix + 'room.' + code
+const rooms = createStore('santa-bingo-demo', 'rooms')
+const changeKey = (code: string) => prefix + 'change.' + code
+const legacyPrefix = prefix + 'room.'
+const presenceKey = (code: string) => prefix + 'presence.' + code + '.'
 const playerKey = prefix + 'player.' + testSlot
 export function demoId() {
   let id = localStorage.getItem(playerKey)
@@ -23,13 +27,23 @@ export function demoId() {
   }
   return id
 }
-export function readDemo(code: string): Snapshot | null {
-  const raw = localStorage.getItem(storeKey(code))
+// Rooms created before IndexedDB are imported on their first update.
+function legacyRoom(code: string): Snapshot | null {
+  const raw = localStorage.getItem(legacyPrefix + code)
   return raw ? JSON.parse(raw) : null
 }
-function save(s: Snapshot) {
-  localStorage.setItem(storeKey(s.room.code), JSON.stringify(s))
-  window.dispatchEvent(new CustomEvent('bingo-demo', { detail: s.room.code }))
+export async function readDemo(code: string): Promise<Snapshot | null> {
+  const state = (await get<Snapshot>(code, rooms)) ?? legacyRoom(code)
+  if (!state) return null
+  for (const p of state.players) {
+    const seen = localStorage.getItem(presenceKey(code) + p.id)
+    if (seen && seen > p.seen_at) p.seen_at = seen
+  }
+  return state
+}
+function notify(code: string) {
+  localStorage.setItem(changeKey(code), crypto.randomUUID())
+  window.dispatchEvent(new CustomEvent('bingo-demo', { detail: code }))
 }
 function empty(code: string, name: string): Snapshot {
   return {
@@ -40,42 +54,62 @@ function empty(code: string, name: string): Snapshot {
   }
 }
 export async function ensureDemo() {
-  await navigator.locks.request(storeKey(demoCode), () => {
-    if (readDemo(demoCode)) return
-    const s = empty(demoCode, 'さんたの忘年会')
-    s.room.status = 'playing'
-    s.draws = shuffled(balls)
-      .slice(0, 8)
-      .map((number, i) => ({
-        room_code: demoCode,
-        round: 1,
-        idx: i + 1,
-        number,
-        start_at: Date.now() - (9 - i) * 6500,
-        duration: 3800,
-        seed: i + 1,
-      }))
-    save(s)
-  })
+  await update<Snapshot>(
+    demoCode,
+    (current) => {
+      const existing = current ?? legacyRoom(demoCode)
+      if (existing) return existing
+      const s = empty(demoCode, 'さんたの忘年会')
+      s.room.status = 'playing'
+      s.draws = shuffled(balls)
+        .slice(0, 8)
+        .map((number, i) => ({
+          room_code: demoCode,
+          round: 1,
+          idx: i + 1,
+          number,
+          start_at: Date.now() - (9 - i) * 6500,
+          duration: 3800,
+          seed: i + 1,
+        }))
+      return s
+    },
+    rooms,
+  )
 }
 async function edit<T>(code: string, fn: (s: Snapshot) => T) {
-  return navigator.locks.request(storeKey(code), () => {
-    const s = readDemo(code)
-    if (!s)
-      throw new Error('ルームが見つかりません。コードを確認してください。')
-    const value = fn(s)
-    save(s)
-    return value
-  })
+  // Read and commit inside one transaction. Tabs can receive localStorage
+  // events too late to safely use a cached snapshot for a read-modify-write.
+  let result!: T
+  await update<Snapshot>(
+    code,
+    (current) => {
+      const s = current ?? legacyRoom(code)
+      if (!s)
+        throw new Error('ルームが見つかりません。コードを確認してください。')
+      result = fn(s)
+      return s
+    },
+    rooms,
+  )
+  notify(code)
+  return result
 }
-export function demoRooms(): Room[] {
-  return Object.keys(localStorage)
-    .filter((k) => k.startsWith(prefix + 'room.'))
-    .map((k) => JSON.parse(localStorage.getItem(k)!).room)
+export async function demoRooms(): Promise<Room[]> {
+  const list = (await values<Snapshot>(rooms)).map((s) => s.room)
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith(legacyPrefix)) continue
+    const code = key.slice(legacyPrefix.length)
+    if (list.some((room) => room.code === code)) continue
+    const legacy = legacyRoom(code)
+    if (legacy) list.push(legacy.room)
+  }
+  return list
 }
-export function createDemo(name: string) {
+export async function createDemo(name: string) {
   const code = crypto.randomUUID().slice(0, 8).toUpperCase()
-  save(empty(code, name))
+  await set(code, empty(code, name), rooms)
+  notify(code)
   return code
 }
 function player(id: string, nickname: string): Player {
@@ -202,14 +236,14 @@ export function awardDemo(
   })
 }
 export function heartbeatDemo(code: string) {
-  return edit(code, (s) => {
-    const p = s.players.find((p) => p.id === demoId())
-    if (p) p.seen_at = new Date().toISOString()
-  })
+  // Another tab may still be delivering a join event. Never write a cached
+  // copy of the whole game just to record one participant's last activity.
+  localStorage.setItem(presenceKey(code) + demoId(), new Date().toISOString())
 }
 export function observeDemo(code: string, change: () => void) {
   const storage = (e: StorageEvent) => {
-    if (e.key === storeKey(code)) change()
+    if (e.key === changeKey(code) || e.key?.startsWith(presenceKey(code)))
+      change()
   }
   const custom = (e: Event) => {
     if ((e as CustomEvent).detail === code) change()
