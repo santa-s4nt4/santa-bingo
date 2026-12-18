@@ -39,7 +39,7 @@ export function Header({ help }: { help: () => void }) {
     <header className="topbar">
       <div className="topinner">
         <a className="brand" href="#/" aria-label="SANTA BINGO トップ">
-          <span className="brandball">25</span> SANTA BINGO
+          <span className="brandball">18</span> SANTA BINGO
         </a>
         <div className="navright">
           <span className="mode">
@@ -96,13 +96,15 @@ export function Modal({
     </dialog>
   )
 }
+export const bingoLogo = import.meta.env.BASE_URL + 'art/bingo-logo.webp?v=18'
+
 export function Poster() {
   return (
     <section className="poster">
       <h1>
         <img
           className="santa"
-          src={import.meta.env.BASE_URL + 'art/bingo-logo.webp'}
+          src={bingoLogo}
           alt="SANTA BINGO"
           width={1327}
           height={1185}
@@ -152,7 +154,7 @@ const steps = [
   {
     Icon: Hand,
     name: '数字をタップ',
-    desc: 'さんたが抽選した数字を見つけたら、カードのマスをタップ。',
+    desc: '自分のカードにある数字なら、そのマスをタップ。「残念！」が出たら次の抽選を待とう。',
   },
   {
     Icon: Gift,

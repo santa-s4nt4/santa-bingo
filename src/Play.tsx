@@ -23,6 +23,8 @@ import * as api from './api'
 import { addDemoPlayers } from './demo'
 import {
   balls,
+  cardHint,
+  drawAnnouncement,
   drawPhase,
   evaluate,
   letter,
@@ -33,7 +35,7 @@ import {
   type Player,
   type Snapshot,
 } from './game'
-import { errorText, Modal, Spark } from './Entry'
+import { bingoLogo, errorText, Modal, Spark } from './Entry'
 import { localTime, useRoom, useWakeLock } from './useRoom'
 
 let audio: AudioContext | undefined
@@ -63,11 +65,13 @@ function chime() {
 }
 function DrawShow({
   draw,
+  card,
   offset,
   sound,
   done,
 }: {
   draw: Draw
+  card?: readonly number[]
   offset: number
   sound: boolean
   done: () => void
@@ -139,10 +143,13 @@ function DrawShow({
           <span>{letter(n)}</span>
           <b>{n}</b>
         </div>
-        <p>
+        <p
+          className={phase === 'reveal' ? 'drawResult' : undefined}
+          aria-live="polite"
+        >
           {phase === 'spinning'
             ? 'サンタが数字を選んでいます。'
-            : letter(n) + '列の ' + n + ' 番！'}
+            : drawAnnouncement(draw.number, card)}
         </p>
         <Spark className="showSpark" />
       </div>
@@ -165,7 +172,7 @@ function BingoParty({ close }: { close: () => void }) {
             />
           ))}
         </div>
-        <img src={import.meta.env.BASE_URL + 'art/bingo-logo.webp'} alt="" />
+        <img src={bingoLogo} alt="" />
         <p>大きな声で、さんたを呼んでください！</p>
         <button className="primary" onClick={close}>
           <Ticket size={18} />
@@ -387,7 +394,10 @@ export function Play({ initial, host }: { initial: Snapshot; host: boolean }) {
   }
   const message = {
     waiting: 'サンタの準備を待っています。',
-    playing: '抽選された数字を見つけてタップ！',
+    playing:
+      !host && p && latest
+        ? cardHint(latest.number, p)
+        : '抽選された数字を見つけてタップ！',
     paused: 'サンタはひと休み中です。',
     ended: '来年も、さんたをよろしくお願いします。',
   }[room.status]
@@ -507,7 +517,9 @@ export function Play({ initial, host }: { initial: Snapshot; host: boolean }) {
                     <h2>{p.nickname}さんのカード</h2>
                     <span className="pill">{statusText[room.status]}</span>
                   </div>
-                  <p className="subcopy">{message}</p>
+                  <p className="subcopy" aria-live="polite">
+                    {message}
+                  </p>
                   <Card
                     p={p}
                     opened={opened}
@@ -668,6 +680,7 @@ export function Play({ initial, host }: { initial: Snapshot; host: boolean }) {
         <DrawShow
           key={key}
           draw={last}
+          card={host ? undefined : p?.card}
           offset={offset}
           sound={sound}
           done={() => setFinished(key)}

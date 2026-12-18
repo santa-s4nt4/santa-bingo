@@ -103,6 +103,58 @@ test('司会と2参加者の抽選同期・連打・途中復帰・リセット'
   ).toBeVisible()
 })
 
+test('同じ33番でも各カードで案内を変え、司会には抽選番号を表示する', async ({
+  page: host,
+  context,
+}) => {
+  await host.goto('?demo=1')
+  const [miss, hit] = await Promise.all(
+    ['A', 'B'].map(async (name) => {
+      const tab = await context.newPage()
+      await tab.goto('?demo=1&player=' + name)
+      await tab.getByLabel('ニックネーム').fill(name)
+      await tab.getByRole('button', { name: 'ビンゴカードを受け取る' }).click()
+      await expect(tab.locator('.cell')).toHaveCount(25)
+      return tab
+    }),
+  )
+  await host.evaluate(() => {
+    const key = 'santa.demo.v1.room.SANTA75',
+      s: Snapshot = JSON.parse(localStorage.getItem(key)!)
+    // The first player misses. The host must not inherit that player's result.
+    s.players.sort((a, b) => a.nickname.localeCompare(b.nickname))
+    for (const p of s.players) {
+      const column = [31, 32, 0, p.nickname === 'A' ? 34 : 33, 35]
+      column.forEach((n, row) => (p.card[row * 5 + 2] = n))
+    }
+    // Start in an extended reveal phase so slow CI tabs can all observe it.
+    s.draws = [
+      {
+        room_code: s.room.code,
+        round: s.room.round,
+        idx: 1,
+        number: 33,
+        start_at: Date.now() - 40000,
+        duration: 60000,
+        seed: 1,
+      },
+    ]
+    localStorage.setItem(key, JSON.stringify(s))
+  })
+  // Load the fixture in all tabs, discarding the eight sample draws in memory.
+  await Promise.all([
+    host.goto('?demo=1#/host/SANTA75'),
+    miss.reload(),
+    hit.reload(),
+  ])
+  for (const tab of [host, miss, hit]) {
+    await expect(tab.locator('.rouletteBall.revealed b')).toHaveText('33')
+    await expect(tab.locator('.showTicket p')).toHaveText(
+      tab === miss ? '残念！' : 'N列の 33 番！',
+    )
+  }
+})
+
 test('手動マーク・リーチ・ビンゴ通知・景品・成立者カード確認', async ({
   page: player,
   context,

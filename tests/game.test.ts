@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  cardHint,
+  drawAnnouncement,
   drawPhase,
   evaluate,
   lines,
@@ -49,6 +51,32 @@ describe('75球カード', () => {
   it('同時に12ライン成立する', () => {
     const c = newCard()
     expect(evaluate(c, c)).toMatchObject({ lines: 12, reach: 0 })
+  })
+})
+describe('カード別の抽選結果', () => {
+  it('同じ33番を引いてもカードによって案内を切り替え、司会者は番号を読み上げられる', () => {
+    const hit = { card: [31, 33, 0, 40, 45], marks: [0] }
+    const miss = { card: [31, 32, 0, 40, 45], marks: [0] }
+    expect(drawAnnouncement(33, hit.card)).toBe('N列の 33 番！')
+    expect(drawAnnouncement(33, miss.card)).toBe('残念！')
+    expect(drawAnnouncement(33)).toBe('N列の 33 番！')
+    expect(cardHint(33, hit)).toBe('N列の 33 番をタップ！')
+    expect(cardHint(33, miss)).toBe('残念！ 33番はカードにありません。')
+    expect(cardHint(33, { ...hit, marks: [0, 33] })).toBe('33番を開けました！')
+  })
+  it('全75球を実際のカードと照合し、FREE以外の24マスだけを案内する', () => {
+    const card = newCard()
+    let hits = 0
+    for (let number = 1; number <= 75; number++) {
+      const index = card.indexOf(number)
+      const result = drawAnnouncement(number, card)
+      if (index < 0) expect(result).toBe('残念！')
+      else {
+        hits++
+        expect(result).toBe(`${'BINGO'[index % 5]}列の ${number} 番！`)
+      }
+    }
+    expect(hits).toBe(24)
   })
 })
 describe('同期再生', () => {

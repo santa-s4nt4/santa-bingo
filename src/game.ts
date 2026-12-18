@@ -40,6 +40,17 @@ export const balls = Array.from({ length: 75 }, (_, i) => i + 1)
 export function letter(n: number) {
   return 'BINGO'[Math.floor((n - 1) / 15)]
 }
+// Only the announcement is personal. The host has no card of their own.
+export function drawAnnouncement(n: number, card?: readonly number[]) {
+  if (card && !card.includes(n)) return '残念！'
+  return `${letter(n)}列の ${n} 番！`
+}
+
+export function cardHint(n: number, player: Pick<Player, 'card' | 'marks'>) {
+  if (!player.card.includes(n)) return `残念！ ${n}番はカードにありません。`
+  if (player.marks.includes(n)) return `${n}番を開けました！`
+  return `${letter(n)}列の ${n} 番をタップ！`
+}
 export function shuffled<T>(list: T[]): T[] {
   const copy = [...list]
   for (let i = copy.length - 1; i > 0; i--) {

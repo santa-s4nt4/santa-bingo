@@ -1385,7 +1385,13 @@ dialog.showOverlay {
   font: 400 2rem var(--display);
 }
 .showTicket p {
-  font-size: 1.2rem;
+  font-size: clamp(1rem, 4.7vw, 1.2rem);
+  line-height: 3.4rem;
+}
+.showTicket .drawResult {
+  color: var(--gold);
+  font: 400 clamp(1.85rem, 8.5vw, 2.65rem)/3.4rem var(--display);
+  text-shadow: 0 3px var(--ink);
 }
 .showSpark {
   color: var(--gold);
