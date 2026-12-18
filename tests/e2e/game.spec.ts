@@ -93,6 +93,8 @@ test('司会と2参加者の抽選同期・連打・途中復帰・リセット'
   await expect(
     participants[0].getByText('抽選された数字を見つけてタップ！'),
   ).toBeVisible()
+  const hostFact = host.locator('.hostFact')
+  await expect(hostFact).toHaveCount(0)
   const button = host.getByRole('button', { name: '次の数字を抽選' })
   await button.evaluate((node) => {
     for (let i = 0; i < 8; i++)
@@ -103,9 +105,13 @@ test('司会と2参加者の抽選同期・連打・途中復帰・リセット'
   await participants[1].reload()
   for (const tab of [host, ...participants])
     await expect(tab.locator('.latest p b')).toHaveText('1', { timeout: 12000 })
+  await expect(hostFact).toBeVisible()
+  await expect(host.locator('.hostRecap h3')).toHaveText('第1球のひとこと')
   const n = await host.locator('.numberball strong').textContent()
-  for (const tab of participants)
+  for (const tab of participants) {
     await expect(tab.locator('.numberball strong')).toHaveText(n!)
+    await expect(tab.locator('.hostFact')).toHaveCount(0)
+  }
   await context.setOffline(true)
   await expect(
     participants[0].getByText('オフライン', { exact: true }),
@@ -125,13 +131,15 @@ test('司会と2参加者の抽選同期・連打・途中復帰・リセット'
     participants[0].getByText('サンタの準備を待っています。'),
   ).toBeVisible()
   await expect(participants[0].locator('.latest p b')).toHaveText('0')
+  await expect(hostFact).toHaveCount(0)
   await host.reload()
   await expect(
     host.getByRole('button', { name: 'ゲーム開始', exact: true }),
   ).toBeVisible()
+  await expect(hostFact).toHaveCount(0)
 })
 
-test('抽選中の一言は全員共通、33番の結果は各カード別、司会には抽選番号を表示する', async ({
+test('33番の結果は各カード別、抽選中の一言は全員共通で確定後も司会に残る', async ({
   page: host,
   context,
 }) => {
@@ -154,16 +162,19 @@ test('抽選中の一言は全員共通、33番の結果は各カード別、司
     column.forEach((n, row) => (p.card[row * 5 + 2] = n))
   }
   // Give all three tabs time to observe each phase, even on slow CI runners.
+  const draw = {
+    room_code: s.room.code,
+    round: s.room.round,
+    idx: 3,
+    number: 33,
+    start_at: Date.now(),
+    duration: 60000,
+    seed: 1,
+  }
   s.draws = [
-    {
-      room_code: s.room.code,
-      round: s.room.round,
-      idx: 1,
-      number: 33,
-      start_at: Date.now(),
-      duration: 60000,
-      seed: 1,
-    },
+    { ...draw, idx: 1, number: 31, start_at: 0 },
+    { ...draw, idx: 2, number: 32, start_at: 0 },
+    draw,
   ]
   await demoRoom(host, s)
   // Load the fixture in all tabs, discarding the eight sample draws in memory.
@@ -176,13 +187,14 @@ test('抽選中の一言は全員共通、33番の結果は各カード別、司
   const fact = host.locator('.drawFact')
   await expect(fact).toBeVisible()
   const line = await fact.innerText()
-  expect(line).toMatch(/\S/)
+  expect(line).toMatch(/？$/)
+  await expect(host.locator('.drawFactLabel')).toHaveText('さんたに質問！')
   for (const tab of [miss, hit]) {
     const playerFact = tab.locator('.drawFact')
     await expect(playerFact).toBeVisible()
     await expect(playerFact).toHaveText(line, { useInnerText: true })
   }
-  s.draws[0].start_at = Date.now() - 40000
+  draw.start_at = Date.now() - 40000
   await demoRoom(host, s)
   await Promise.all(tabs.map((tab) => tab.reload()))
   for (const tab of tabs) {
@@ -192,6 +204,15 @@ test('抽選中の一言は全員共通、33番の結果は各カード別、司
       tab === miss ? '残念！' : 'N列の 33 番！',
     )
   }
+  // Reopen the console after the draw without waiting out the long fixture.
+  draw.start_at = Date.now() - draw.duration - 1000
+  await demoRoom(host, s)
+  await host.reload()
+  await expect(host.locator('.numberball strong')).toHaveText('33')
+  await expect(host.locator('.hostFact')).toBeVisible()
+  await expect(host.locator('.hostRecap h3')).toHaveText('第3球のお題')
+  await expect(host.locator('.recapBall')).toHaveText('N33')
+  await expect(host.locator('.hostFact')).toHaveText(line)
 })
 
 test('手動マーク・リーチ・ビンゴ通知・景品・成立者カード確認', async ({

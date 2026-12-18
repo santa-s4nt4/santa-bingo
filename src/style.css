@@ -1030,6 +1030,44 @@ p {
   font-size: 0.84rem;
   margin-bottom: 16px;
 }
+.hostRecap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 15px;
+  background: #fffdf3;
+}
+.recapBall {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 50px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px var(--ink);
+  background: var(--gold);
+  font: 700 1.55rem/1 var(--condensed);
+  text-align: center;
+}
+.recapBall span {
+  font-size: 0.88rem;
+}
+.hostRecap h3 {
+  font-size: 0.85rem;
+  color: var(--green);
+}
+.hostFact {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  margin-top: 3px;
+  line-height: 1.45;
+  text-wrap: balance;
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+}
 .actions {
   gap: 8px;
   flex-wrap: wrap;
