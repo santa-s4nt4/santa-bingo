@@ -36,7 +36,7 @@ import {
   type Snapshot,
 } from './game'
 import { bingoCall, bingoLogo, errorText, Modal, Spark } from './Entry'
-import { profileLine } from './profileFacts'
+import { profileFact } from './profileFacts'
 import { localTime, useRoom, useWakeLock } from './useRoom'
 
 let audio: AudioContext | undefined
@@ -126,7 +126,6 @@ function DrawShow({
   }, [visible])
   if (!visible) return null
   const n = roulette(draw, frame)
-  const intro = profileLine(draw)
   return (
     <dialog
       ref={stage}
@@ -149,11 +148,9 @@ function DrawShow({
           {phase === 'spinning' ? (
             <>
               <span className="drawFactLabel">
-                <Spark />
-                {intro.isQuestion ? 'さんたに質問！' : 'さんたの自己紹介'}
-                <Spark />
+                <Spark /> さんたの自己紹介 <Spark />
               </span>
-              <span className="drawFact">{intro.text}</span>
+              <span className="drawFact">{profileFact(draw)}</span>
             </>
           ) : (
             <span className="drawResult">
@@ -307,7 +304,6 @@ export function Play({ initial, host }: { initial: Snapshot; host: boolean }) {
   )
   const latest = complete.at(-1),
     opened = complete.map((d) => d.number)
-  const hostIntro = host && latest ? profileLine(latest) : null
   const previous = useRef({
     round: room.round,
     winners: winners.length,
@@ -482,7 +478,7 @@ export function Play({ initial, host }: { initial: Snapshot; host: boolean }) {
                     ? 'すべて抽選しました'
                     : '次の数字を抽選'}
               </button>
-              {latest && hostIntro && (
+              {latest && (
                 <div
                   className="hostRecap"
                   aria-live="polite"
@@ -493,11 +489,8 @@ export function Play({ initial, host }: { initial: Snapshot; host: boolean }) {
                     {latest.number}
                   </div>
                   <div>
-                    <h3>
-                      第{latest.idx}球の
-                      {hostIntro.isQuestion ? 'お題' : 'ひとこと'}
-                    </h3>
-                    <p className="hostFact">{hostIntro.text}</p>
+                    <h3>第{latest.idx}球のひとこと</h3>
+                    <p className="hostFact">{profileFact(latest)}</p>
                   </div>
                 </div>
               )}

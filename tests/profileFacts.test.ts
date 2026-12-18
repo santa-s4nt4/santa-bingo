@@ -1,33 +1,22 @@
 import { expect, it } from 'vitest'
 import { balls } from '../src/game'
-import { profileLine } from '../src/profileFacts'
+import { profileFact } from '../src/profileFacts'
 
 const roundLines = (round: number) =>
-  balls.map((idx) => profileLine({ round, idx }))
+  balls.map((idx) => profileFact({ round, idx }))
 
-it('75球の自己紹介とお題は重複せず、途中復帰しても変わらない', () => {
+it('全75球で異なる自己紹介文だけを表示し、途中復帰しても変わらない', () => {
   const lines = roundLines(1)
-  expect(new Set(lines.map((line) => line.text)).size).toBe(balls.length)
-  for (const { text, isQuestion } of lines) {
-    expect(text).toMatch(/\S/)
-    expect(text.endsWith('？')).toBe(isQuestion)
+  expect(new Set(lines).size).toBe(balls.length)
+  for (const line of lines) {
+    expect(line).toMatch(/\S/)
+    expect(line).not.toMatch(/[?？]|お題|質問/)
   }
   expect(roundLines(1)).toEqual(lines)
 })
 
-it('お題だけが連続せず、ゲームの開始位置が変わっても間に自己紹介が入る', () => {
-  const lines = roundLines(1)
-  expect(lines.filter((line) => line.isQuestion)).toHaveLength(35)
-  lines.forEach((line, i) => {
-    if (line.isQuestion)
-      expect(lines[(i + 1) % lines.length].isQuestion).toBe(false)
-  })
-})
-
 it('身近な話題と学校名を入れ、同じエピソードは1球にまとめる', () => {
   const facts = roundLines(1)
-    .filter((line) => !line.isQuestion)
-    .map((line) => line.text)
   for (const topic of [
     'カレー',
     '自転車',
